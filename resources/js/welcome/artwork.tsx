@@ -1,160 +1,4 @@
-import { useId, type CSSProperties } from 'react';
-
-type Point = [number, number];
-
-/** The dark sand grays from Laravel's palette, darkest first. */
-const GRAYS = [
-    '#111110',
-    '#191918',
-    '#222221',
-    '#2a2a28',
-    '#31312e',
-    '#3b3a37',
-    '#494844',
-    '#62605b',
-    '#6f6d66',
-    '#7c7b74',
-    '#b5b3ad',
-    '#eeeeec',
-] as const;
-
-const WIDTH = 400;
-const HEIGHT = 216;
-
-const OXYGEN = { top: GRAYS[11], front: GRAYS[10], side: GRAYS[8] };
-
-const LATTICE = { left: 71, top: 72, step: 48, rowStep: 44, columns: 6, rows: 3 };
-
-/** How far the lattice's back layer sits from its front: right and up. */
-const LATTICE_DEPTH: Point = [18, -14];
-
-/** How long the oxidation takes to spread one atom further from the top-left corner. */
-const SPREAD_MS = 110;
-
-const ATOMS = [true, false].flatMap((isBack) =>
-    Array.from({ length: LATTICE.columns * LATTICE.rows }, (_, index) => {
-        const column = index % LATTICE.columns;
-        const row = Math.floor(index / LATTICE.columns);
-        const [dx, dy] = isBack ? LATTICE_DEPTH : [0, 0];
-
-        return {
-            isBack,
-            column,
-            row,
-            x: LATTICE.left + column * LATTICE.step + dx,
-            y: LATTICE.top + row * LATTICE.rowStep + dy,
-            wave: column + row + (isBack ? 1 : 0),
-        };
-    }),
-);
-
-const BONDS = ATOMS.flatMap((atom) => {
-    const neighbours = ATOMS.filter(
-        (other) =>
-            other.isBack === atom.isBack &&
-            ((other.column === atom.column + 1 && other.row === atom.row) ||
-                (other.row === atom.row + 1 && other.column === atom.column)),
-    );
-    const behind = atom.isBack
-        ? []
-        : ATOMS.filter((other) => other.isBack && other.column === atom.column && other.row === atom.row);
-
-    return [...neighbours, ...behind].map((other) => ({ from: atom, to: other }));
-});
-
-const OXYGEN_ATOMS = Array.from({ length: (LATTICE.columns - 1) * (LATTICE.rows - 1) }, (_, index) => {
-    const column = index % (LATTICE.columns - 1);
-    const row = Math.floor(index / (LATTICE.columns - 1));
-    const x = LATTICE.left + (column + 0.5) * LATTICE.step;
-    const y = LATTICE.top + (row + 0.5) * LATTICE.rowStep;
-
-    return { column, x, y, from: [x < WIDTH / 2 ? -140 : 140, row === 0 ? -60 : 60] as Point, wave: column + row };
-});
-
-const CUBE_DEPTH: Point = [0.45, -0.35];
-
-function cubeFaces(x: number, y: number, side: number) {
-    const half = side / 2;
-    const [dx, dy] = [CUBE_DEPTH[0] * side, CUBE_DEPTH[1] * side];
-    const left = x - half;
-    const right = x + half;
-    const top = y - half;
-    const bottom = y + half;
-    const toPoints = (...corners: Point[]) => corners.map(([cx, cy]) => `${cx},${cy}`).join(' ');
-
-    return {
-        ridge: toPoints([left, top], [right, top], [right + dx, top + dy]),
-        front: toPoints([left, top], [right, top], [right, bottom], [left, bottom]),
-        top: toPoints([left, top], [left + dx, top + dy], [right + dx, top + dy], [right, top]),
-        side: toPoints([right, top], [right + dx, top + dy], [right + dx, bottom + dy], [right, bottom]),
-    };
-}
-
-function Cube({
-    x,
-    y,
-    side,
-    fills,
-    highlight,
-}: {
-    x: number;
-    y: number;
-    side: number;
-    fills: { top: string; front: string; side: string };
-    highlight?: string;
-}) {
-    const faces = cubeFaces(x, y, side);
-
-    return (
-        <>
-            <polygon points={faces.side} fill={fills.side} />
-            <polygon points={faces.top} fill={fills.top} />
-            <polygon points={faces.front} fill={fills.front} />
-            {highlight && (
-                <polyline
-                    points={faces.ridge}
-                    fill="none"
-                    stroke={highlight}
-                    strokeOpacity={0.5}
-                    strokeWidth={0.75}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                />
-            )}
-        </>
-    );
-}
-
-function Grain({ id, amount = 0.6 }: { id: string; amount?: number }) {
-    return (
-        <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-            <feTurbulence
-                type="fractalNoise"
-                baseFrequency="0.9"
-                numOctaves="2"
-                stitchTiles="stitch"
-                result="turbulence"
-            />
-            <feColorMatrix
-                in="turbulence"
-                type="matrix"
-                values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 0 1"
-                result="noise"
-            />
-            <feComposite
-                in="SourceGraphic"
-                in2="noise"
-                operator="arithmetic"
-                k1="0"
-                k2="1"
-                k3={amount}
-                k4={-amount / 2}
-                result="speckled"
-            />
-            <feComposite in="speckled" in2="SourceGraphic" operator="in" />
-        </filter>
-    );
-}
+import { useId } from 'react';
 
 function CardNoise({ id }: { id: string }) {
     return (
@@ -165,12 +9,12 @@ function CardNoise({ id }: { id: string }) {
             width="100%"
             height="100%"
             preserveAspectRatio="none"
-            style={{ opacity: 0.75 }}
+            style={{ opacity: 0.55 }}
         >
             <defs>
                 <filter id={id}>
-                    <feTurbulence type="turbulence" baseFrequency={1} numOctaves="1" stitchTiles="stitch" />
-                    <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.8 0" />
+                    <feTurbulence type="turbulence" baseFrequency={0.95} numOctaves="1" stitchTiles="stitch" />
+                    <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.75 0" />
                 </filter>
             </defs>
             <rect width="100%" height="100%" filter={`url(#${id})`} />
@@ -179,93 +23,139 @@ function CardNoise({ id }: { id: string }) {
 }
 
 /**
- * Laravel Rust's hero artwork: a lattice of iron atoms, shaded charcoal cubes joined by thin bonds, floating on a dark
- * field. On hover oxygen drifts in from the edges and locks into the lattice, and from the top-left corner outward each
- * iron cube it reaches oxidizes: it swells slightly, darkens, and turns dull.
+ * Amelune hero artwork: a warm twilight espresso backdrop with a glowing crescent moon (lune)
+ * floating above a minimalist pour-over cup and rising aromatic steam.
  */
-export function RustArtwork() {
+export function AmeluneArtwork() {
     const id = useId();
-    const grain = `${id}-face-grain`;
-    const noise = `${id}-noise`;
+    const noiseId = `${id}-noise`;
+    const moonGlowId = `${id}-moon-glow`;
+    const cupGradientId = `${id}-cup-gradient`;
+    const steamGradientId = `${id}-steam-gradient`;
 
     return (
-        <div className="absolute inset-0 bg-[#232321]">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_52%_46%,rgba(255,255,248,0.08)_0%,rgba(0,0,0,0.28)_100%)]" />
-            <CardNoise id={noise} />
+        <div className="relative flex size-full items-center justify-center overflow-hidden bg-[#1D1714]">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_68%_24%,rgba(235,198,142,0.20)_0%,rgba(140,90,60,0.08)_38%,rgba(15,11,9,0.55)_100%)] transition-opacity duration-700 group-hover:opacity-100" />
+            <CardNoise id={noiseId} />
+
             <svg
                 aria-hidden
-                viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+                viewBox="0 0 400 380"
                 preserveAspectRatio="xMidYMid meet"
-                className="absolute inset-0 size-full overflow-visible"
+                className="relative z-10 size-full max-w-[400px] overflow-visible"
             >
                 <defs>
-                    <Grain id={grain} amount={0.6} />
-                    <linearGradient id={`${id}-iron`} x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stopColor={GRAYS[8]} />
-                        <stop offset="1" stopColor={GRAYS[4]} />
+                    <radialGradient id={moonGlowId} cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#F5DFB8" stopOpacity="0.45" />
+                        <stop offset="55%" stopColor="#D8A76E" stopOpacity="0.14" />
+                        <stop offset="100%" stopColor="#D8A76E" stopOpacity="0" />
+                    </radialGradient>
+
+                    <linearGradient id={cupGradientId} x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#EFE5D8" />
+                        <stop offset="55%" stopColor="#D8C7B2" />
+                        <stop offset="100%" stopColor="#A68D75" />
                     </linearGradient>
-                    <linearGradient id={`${id}-oxide`} x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stopColor={GRAYS[4]} />
-                        <stop offset="1" stopColor={GRAYS[1]} />
+
+                    <linearGradient id={steamGradientId} x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0%" stopColor="#F5DFB8" stopOpacity="0.48" />
+                        <stop offset="100%" stopColor="#F5DFB8" stopOpacity="0" />
                     </linearGradient>
                 </defs>
-                <g>
-                    {BONDS.map(({ from, to }, index) => (
-                        <line
-                            key={index}
-                            x1={from.x}
-                            y1={from.y}
-                            x2={to.x}
-                            y2={to.y}
-                            stroke={from.isBack ? GRAYS[4] : GRAYS[6]}
-                            strokeWidth={1.25}
-                        />
-                    ))}
-                    {ATOMS.map(({ isBack, x, y, wave }, index) => {
-                        const side = isBack ? 14 : 18;
-                        const delay = { transitionDelay: `${wave * SPREAD_MS + 250}ms` };
 
-                        return (
-                            <g key={index} opacity={isBack ? 0.55 : 1}>
-                                <g filter={`url(#${grain})`}>
-                                    <Cube
-                                        x={x}
-                                        y={y}
-                                        side={side}
-                                        fills={{ top: GRAYS[9], front: `url(#${id}-iron)`, side: GRAYS[2] }}
-                                        highlight={GRAYS[11]}
-                                    />
-                                </g>
-                                <g
-                                    style={delay}
-                                    className="origin-center scale-90 opacity-0 transition-[opacity,scale] duration-500 ease-out [transform-box:fill-box] group-hover:scale-110 group-hover:opacity-100 motion-reduce:transition-none"
-                                >
-                                    <Cube
-                                        x={x}
-                                        y={y}
-                                        side={side}
-                                        fills={{ top: GRAYS[5], front: `url(#${id}-oxide)`, side: GRAYS[0] }}
-                                    />
-                                </g>
-                            </g>
-                        );
-                    })}
-                    {OXYGEN_ATOMS.map(({ x, y, from: [fromX, fromY], wave }, index) => (
-                        <g
-                            key={index}
-                            style={
-                                {
-                                    '--from-x': `${fromX}px`,
-                                    '--from-y': `${fromY}px`,
-                                    transitionDelay: `${wave * SPREAD_MS}ms`,
-                                } as CSSProperties
-                            }
-                            className="translate-x-(--from-x) translate-y-(--from-y) opacity-0 transition-[translate,opacity] duration-500 ease-out group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100 motion-reduce:transition-none"
-                        >
-                            <Cube x={x} y={y} side={7} fills={OXYGEN} />
-                        </g>
-                    ))}
+                {/* Moonlit halo */}
+                <circle
+                    cx="266"
+                    cy="92"
+                    r="82"
+                    fill={`url(#${moonGlowId})`}
+                    className="transition-transform duration-700 ease-out group-hover:scale-110 motion-reduce:transition-none"
+                    style={{ transformOrigin: '266px 92px' }}
+                />
+
+                {/* Subtle stars */}
+                <g fill="#F4E5CE" opacity="0.55">
+                    <circle cx="96" cy="78" r="1.4" />
+                    <circle cx="144" cy="54" r="1" />
+                    <circle cx="318" cy="148" r="1.3" />
+                    <circle cx="84" cy="146" r="1" />
                 </g>
+
+                {/* Crescent moon (lune) */}
+                <g
+                    className="transition-transform duration-700 ease-out group-hover:-translate-y-1 motion-reduce:transition-none"
+                    transform="translate(266, 92)"
+                >
+                    <path d="M 10 -30 A 32 32 0 1 0 32 14 A 24 24 0 1 1 10 -30 Z" fill="#F4E2C1" />
+                </g>
+
+                {/* Orbital horizon arc */}
+                <path
+                    d="M 54 276 Q 200 248 346 276"
+                    fill="none"
+                    stroke="#E8D5BD"
+                    strokeOpacity="0.16"
+                    strokeWidth="1"
+                />
+
+                {/* Rising coffee steam */}
+                <g
+                    fill="none"
+                    stroke={`url(#${steamGradientId})`}
+                    strokeLinecap="round"
+                    strokeWidth="2.2"
+                    className="transition-transform duration-700 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none"
+                >
+                    <path d="M 176 206 C 168 184, 188 168, 178 144" />
+                    <path d="M 200 202 C 192 176, 212 158, 200 130" />
+                    <path d="M 224 206 C 216 184, 234 168, 224 146" />
+                </g>
+
+                {/* Minimalist ceramic coffee cup & saucer */}
+                <g>
+                    {/* Cup handle */}
+                    <path
+                        d="M 252 228 C 276 228, 278 262, 248 264"
+                        fill="none"
+                        stroke="#D8C7B2"
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                    />
+                    {/* Cup body */}
+                    <path
+                        d="M 146 218 L 254 218 L 245 268 C 242 284, 224 294, 200 294 C 176 294, 158 284, 155 268 Z"
+                        fill={`url(#${cupGradientId})`}
+                    />
+                    {/* Coffee surface rim */}
+                    <ellipse cx="200" cy="218" rx="54" ry="8.5" fill="#462B1C" />
+                    <ellipse cx="200" cy="218" rx="48" ry="5.5" fill="#633D28" />
+                    {/* Subtle crema crescent */}
+                    <path
+                        d="M 164 217 A 38 4.5 0 0 1 226 215.5"
+                        fill="none"
+                        stroke="#C99665"
+                        strokeOpacity="0.65"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                    />
+                    {/* Saucer */}
+                    <ellipse cx="200" cy="296" rx="74" ry="8" fill="#8C745E" opacity="0.55" />
+                    <ellipse cx="200" cy="294" rx="68" ry="6" fill="#D4C2AD" opacity="0.85" />
+                </g>
+
+                {/* Bottom signature label */}
+                <text
+                    x="200"
+                    y="338"
+                    textAnchor="middle"
+                    fill="#E9D8C2"
+                    fillOpacity="0.68"
+                    fontSize="10"
+                    letterSpacing="4.5"
+                    fontFamily="Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+                >
+                    AMELUNE · EST. 2026
+                </text>
             </svg>
         </div>
     );
